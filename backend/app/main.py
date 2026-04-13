@@ -29,6 +29,8 @@ LOGGING_CONFIG: dict = {
     "disable_existing_loggers": False,
     "formatters": {
         # JSON 格式：适合生产环境日志采集（ELK/Loki 等）
+        # TODO: Step 后续替换为 python-json-logger，当前手动拼接字符串
+        #       存在 JSON 注入风险（message 字段若含引号会破坏 JSON 结构）
         "json": {
             "()": "logging.Formatter",
             "fmt": (
@@ -137,8 +139,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # 明确列出允许的 HTTP 方法，避免 allow_methods=["*"] 过宽
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    # 明确列出允许的请求头，避免 allow_headers=["*"] 过宽
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 

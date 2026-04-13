@@ -1,7 +1,10 @@
-version: "3.9"
-
 # GEO SaaS 开发环境 — Docker Compose 配置
 # 包含：PostgreSQL 16 + Redis 7 + FastAPI 后端 + Celery Worker + Celery Beat
+
+# ─── 公共环境变量（x- 扩展字段 + YAML 锚点，避免重复 3 次 DATABASE_URL）──────
+x-common-env: &common-env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-geo_user}:${POSTGRES_PASSWORD:-geo_password}@postgres:5432/${POSTGRES_DB:-geo_saas}
+  REDIS_URL: redis://redis:6379/0
 
 services:
   # ─── 数据库 ────────────────────────────────────────────────────────────────
@@ -51,8 +54,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-geo_user}:${POSTGRES_PASSWORD:-geo_password}@postgres:5432/${POSTGRES_DB:-geo_saas}
-      REDIS_URL: redis://redis:6379/0
+      <<: *common-env
     ports:
       - "8000:8000"
     volumes:
@@ -80,8 +82,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-geo_user}:${POSTGRES_PASSWORD:-geo_password}@postgres:5432/${POSTGRES_DB:-geo_saas}
-      REDIS_URL: redis://redis:6379/0
+      <<: *common-env
     volumes:
       - ./backend:/app
     depends_on:
@@ -103,8 +104,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-geo_user}:${POSTGRES_PASSWORD:-geo_password}@postgres:5432/${POSTGRES_DB:-geo_saas}
-      REDIS_URL: redis://redis:6379/0
+      <<: *common-env
     volumes:
       - ./backend:/app
       - celery_beat_data:/app/celerybeat-schedule
@@ -113,11 +113,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: celery -A celery_app beat --loglevel=info --schedule=/app/celerybeat-schedule/celerybeat-schedule
+    # --pidfile 写入 PID 文件，供 healthcheck 使用
+    command: celery -A celery_app beat --loglevel=info --schedule=/app/celerybeat-schedule/celerybeat-schedule --pidfile=/tmp/celerybeat.pid
     healthcheck:
-      test: ["CMD-SHELL", "celery -A celery_app inspect ping -d celery@$${HOSTNAME} 2>/dev/null | grep -q 'pong' || exit 1"]
+      # 检查 PID 文件是否存在且进程仍在运行，而非检查 worker（beat 无 inspect ping）
+      test: ["CMD-SHELL", "test -f /tmp/celerybeat.pid && kill -0 $(cat /tmp/celerybeat.pid)"]
       interval: 60s
-      timeout: 30s
+      timeout: 10s
       retries: 3
       start_period: 60s
 
