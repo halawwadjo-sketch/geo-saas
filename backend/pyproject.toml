@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "geo-saas-backend"
+version = "0.1.0"
+description = "GEO SaaS — 面向中国 AI 搜索引擎的 SEO 优化工具后端"
+requires-python = ">=3.12"
+
+# ─── pytest 配置 ──────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+# 自动使用 asyncio 模式，无需在每个异步测试函数上手动添加 @pytest.mark.asyncio
+asyncio_mode = "auto"
+# 测试文件目录
+testpaths = ["tests"]
+# 测试文件匹配模式
+python_files = ["test_*.py", "*_test.py"]
+# 测试类匹配模式
+python_classes = ["Test*"]
+# 测试函数匹配模式
+python_functions = ["test_*"]
+# 默认额外参数：启用覆盖率报告
+addopts = [
+    "-v",
+    "--tb=short",
+    "--strict-markers",
+    "--cov=app",
+    "--cov-report=term-missing",
+    "--cov-report=html:htmlcov",
+    "--cov-fail-under=80",
+]
+# 自定义 pytest markers
+markers = [
+    "unit: 单元测试（无外部依赖）",
+    "integration: 集成测试（需要数据库/Redis）",
+    "e2e: 端到端测试（需要完整服务栈）",
+]
+
+# ─── coverage 配置 ────────────────────────────────────────────────────────────
+[tool.coverage.run]
+source = ["app"]
+omit = [
+    "*/tests/*",
+    "*/migrations/*",
+    "*/__init__.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

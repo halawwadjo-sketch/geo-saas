@@ -1,0 +1,180 @@
+"""
+FastAPI 应用入口 — GEO SaaS 后端
+
+功能：
+- FastAPI 应用实例化和配置
+- 结构化 JSON 日志配置（logging.config.dictConfig）
+- CORS 中间件（从 ALLOWED_ORIGINS 读取白名单）
+- 健康检查端点 GET /health
+"""
+
+from __future__ import annotations
+
+import logging
+import logging.config
+import time
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.config import settings
+
+# ─── 结构化 JSON 日志配置 ──────────────────────────────────────────────────────
+
+LOGGING_CONFIG: dict = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        # JSON 格式：适合生产环境日志采集（ELK/Loki 等）
+        "json": {
+            "()": "logging.Formatter",
+            "fmt": (
+                '{"time": "%(asctime)s", "level": "%(levelname)s", '
+                '"logger": "%(name)s", "module": "%(module)s", '
+                '"function": "%(funcName)s", "line": %(lineno)d, '
+                '"message": "%(message)s"}'
+            ),
+            "datefmt": "%Y-%m-%dT%H:%M:%S%z",
+        },
+        # 控制台格式：开发环境可读性更好
+        "console": {
+            "format": "%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d - %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+    },
+    "handlers": {
+        # 标准输出处理器（容器日志由 Docker 收集）
+        "stdout": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",
+            # 开发环境用可读格式，生产环境用 JSON 格式
+            "formatter": "console" if settings.is_development else "json",
+        },
+    },
+    "loggers": {
+        # 应用主日志
+        "app": {
+            "handlers": ["stdout"],
+            "level": settings.LOG_LEVEL,
+            "propagate": False,
+        },
+        # uvicorn 访问日志
+        "uvicorn.access": {
+            "handlers": ["stdout"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # uvicorn 错误日志
+        "uvicorn.error": {
+            "handlers": ["stdout"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        # SQLAlchemy 日志（开发环境显示 SQL，生产环境关闭）
+        "sqlalchemy.engine": {
+            "handlers": ["stdout"],
+            "level": "DEBUG" if settings.is_development else "WARNING",
+            "propagate": False,
+        },
+        # Celery 日志
+        "celery": {
+            "handlers": ["stdout"],
+            "level": settings.LOG_LEVEL,
+            "propagate": False,
+        },
+    },
+    # 根日志器配置（兜底）
+    "root": {
+        "handlers": ["stdout"],
+        "level": "WARNING",
+    },
+}
+
+# 应用启动时初始化日志配置
+logging.config.dictConfig(LOGGING_CONFIG)
+logger = logging.getLogger("app")
+
+
+# ─── 应用生命周期管理 ──────────────────────────────────────────────────────────
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """应用启动和关闭时的生命周期钩子。"""
+    # 启动阶段
+    logger.info(
+        "GEO SaaS 后端启动",
+        extra={
+            "env": settings.APP_ENV,
+            "debug": settings.DEBUG,
+            "log_level": settings.LOG_LEVEL,
+        },
+    )
+    yield
+    # 关闭阶段
+    logger.info("GEO SaaS 后端关闭")
+
+
+# ─── FastAPI 应用实例 ──────────────────────────────────────────────────────────
+
+app = FastAPI(
+    title="GEO SaaS API",
+    description="面向中国 AI 搜索引擎的 SEO 优化工具 — 后端 API",
+    version="0.1.0",
+    # 生产环境关闭文档（安全考量）
+    docs_url="/docs" if settings.is_development else None,
+    redoc_url="/redoc" if settings.is_development else None,
+    openapi_url="/openapi.json" if settings.is_development else None,
+    lifespan=lifespan,
+)
+
+# ─── CORS 中间件 ───────────────────────────────────────────────────────────────
+# 允许的跨域来源从环境变量 ALLOWED_ORIGINS 读取，避免硬编码
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ─── 请求耗时中间件 ────────────────────────────────────────────────────────────
+
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    """为每个响应添加 X-Process-Time 头，便于性能监控。"""
+    start_time = time.monotonic()
+    response = await call_next(request)
+    process_time = time.monotonic() - start_time
+    response.headers["X-Process-Time"] = f"{process_time:.4f}"
+    return response
+
+
+# ─── 健康检查端点 ──────────────────────────────────────────────────────────────
+
+@app.get(
+    "/health",
+    tags=["监控"],
+    summary="服务健康检查",
+    description="返回服务状态，供 Docker healthcheck 和负载均衡器使用。",
+)
+async def health_check() -> JSONResponse:
+    """
+    健康检查端点。
+
+    返回：
+    - status: "ok" 表示服务正常
+    - version: 当前 API 版本
+    - env: 当前运行环境
+    """
+    return JSONResponse(
+        content={
+            "status": "ok",
+            "version": "0.1.0",
+            "env": settings.APP_ENV,
+        }
+    )
