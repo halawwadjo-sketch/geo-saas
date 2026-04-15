@@ -11,7 +11,7 @@ import enum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import Enum as SAEnum, ForeignKey
+from sqlalchemy import Enum as SAEnum, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -45,6 +45,16 @@ class MerchantRelation(TimestampMixin, Base):
     """
 
     __tablename__ = "merchant_relations"
+
+    # 联合唯一约束：防止 (merchant_a, merchant_b, relation_type) 重复记录
+    __table_args__ = (
+        UniqueConstraint(
+            "merchant_a_id",
+            "merchant_b_id",
+            "relation_type",
+            name="uq_merchant_relation",
+        ),
+    )
 
     # 商家 A — 外键约束，CASCADE 删除商家时清理关联
     merchant_a_id: Mapped[UUID] = mapped_column(

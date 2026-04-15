@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -55,7 +55,7 @@ class Merchant(TimestampMixin, Base):
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
     # 扩展信息 JSONB — 存放无固定结构的附加数据，默认为空对象
-    extra_info: Mapped[dict] = mapped_column(
+    extra_info: Mapped[dict[str, Any]] = mapped_column(
         JSONB,
         nullable=False,
         server_default=text("'{}'::jsonb"),

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
-from uuid import UUID
+from uuid import UUID, UUID as _UUID
 
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import (
@@ -58,17 +58,22 @@ async def get_session(
     - 此处接口已定义，供后续中间件和依赖覆盖使用
     """
     async with async_session_factory() as session:
-        # 设置 RLS 会话变量，供 PostgreSQL 行级安全策略使用
-        if client_id is not None:
-            # 使用 SET LOCAL 将变量限定在当前事务范围内
-            await session.execute(
-                sa_text(f"SET LOCAL app.current_client_id = '{client_id}'")
-            )
-        if is_admin:
-            await session.execute(
-                sa_text("SET LOCAL app.is_admin = 'true'")
-            )
-        yield session
+        # SET LOCAL 作用域为当前事务，必须在显式事务内执行
+        async with session.begin():
+            # 设置 RLS 会话变量，供 PostgreSQL 行级安全策略使用
+            if client_id is not None:
+                # 强制通过 UUID 构造函数验证格式，非法值抛 ValueError
+                # SET LOCAL 不支持参数绑定，UUID 格式校验是防注入的唯一防线
+                safe_id = str(_UUID(str(client_id)))
+                await session.execute(
+                    sa_text(f"SET LOCAL app.current_client_id = '{safe_id}'")
+                )
+            if is_admin:
+                await session.execute(
+                    sa_text("SET LOCAL app.is_admin = 'true'")
+                )
+            yield session
+        # session.begin() 上下文管理器退出时自动提交或回滚
 
 
 # ─── Celery 任务 session（上下文管理器形式）─────────────────────────────────────
@@ -96,9 +101,12 @@ async def get_service_session(
     async with async_session_factory() as session:
         async with session.begin():
             if client_id is not None:
+                # 强制通过 UUID 构造函数验证格式，非法值抛 ValueError
+                # SET LOCAL 不支持参数绑定，UUID 格式校验是防注入的唯一防线
+                safe_id = str(_UUID(str(client_id)))
                 # 数据隔离模式：限定 RLS 作用域到指定 Client
                 await session.execute(
-                    sa_text(f"SET LOCAL app.current_client_id = '{client_id}'")
+                    sa_text(f"SET LOCAL app.current_client_id = '{safe_id}'")
                 )
             else:
                 # 系统管理员模式：绕过 RLS，用于跨租户系统级操作

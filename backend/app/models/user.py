@@ -61,7 +61,7 @@ class User(TimestampMixin, Base):
     )
 
     # 授权访问的 Client UUID 列表 — JSONB 数组，默认为空数组
-    client_ids: Mapped[list] = mapped_column(
+    client_ids: Mapped[list[str]] = mapped_column(
         JSONB,
         nullable=False,
         server_default=text("'[]'::jsonb"),

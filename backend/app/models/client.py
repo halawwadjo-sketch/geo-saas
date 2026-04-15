@@ -10,7 +10,7 @@ RLS（行级安全）的核心隔离单元：所有业务数据通过 client_id 
 from __future__ import annotations
 
 import enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import Enum as SAEnum, ForeignKey, String, text
@@ -75,7 +75,7 @@ class Client(TimestampMixin, Base):
     )
 
     # 客户专属配置 JSONB — 存放个性化优化参数，默认为空对象
-    config: Mapped[dict] = mapped_column(
+    config: Mapped[dict[str, Any]] = mapped_column(
         JSONB,
         nullable=False,
         server_default=text("'{}'::jsonb"),
