@@ -16,14 +16,17 @@ import time
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from sqlalchemy import text as sa_text
 
 from app.config import settings
+from app.deps import require_admin
+from app.schemas.auth import TokenPayload
 
 # ─── 结构化 JSON 日志配置 ──────────────────────────────────────────────────────
 
@@ -125,6 +128,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "log_level": settings.LOG_LEVEL,
         },
     )
+    # 注册事件处理器
+    from app.events_registry import register_all_handlers  # noqa: PLC0415
+    register_all_handlers()
     yield
     # 关闭阶段
     logger.info("GEO SaaS 后端关闭")
@@ -204,3 +210,57 @@ async def health_check() -> JSONResponse:
             "env": settings.APP_ENV,
         }
     )
+
+
+# ─── 管理员健康检查端点 ─────────────────────────────────────────────────────────
+
+@app.get(
+    "/admin/health",
+    tags=["管理"],
+    summary="系统详细健康检查（admin only）",
+    dependencies=[Depends(require_admin)],
+)
+async def admin_health(
+    _user: TokenPayload = Depends(require_admin),
+) -> JSONResponse:
+    """
+    管理员专用健康检查端点。
+    返回 Celery worker/beat 状态、Redis 连接、DB 连接情况。
+    """
+    import redis.asyncio as aioredis  # noqa: PLC0415
+
+    from app.database import engine  # noqa: PLC0415
+
+    status: dict[str, str] = {
+        "celery": "unknown",
+        "redis": "unknown",
+        "database": "unknown",
+    }
+
+    # 检查 Redis
+    try:
+        r = aioredis.Redis.from_url(settings.REDIS_URL)
+        await r.ping()
+        await r.aclose()
+        status["redis"] = "ok"
+    except Exception as e:
+        status["redis"] = f"error: {e}"
+
+    # 检查 DB
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(sa_text("SELECT 1"))
+        status["database"] = "ok"
+    except Exception as e:
+        status["database"] = f"error: {e}"
+
+    # 检查 Celery（尝试 inspect ping，超时则标记为 unknown）
+    try:
+        from celery_app import app as celery_app  # noqa: PLC0415
+        inspector = celery_app.control.inspect(timeout=2.0)
+        ping_result = inspector.ping()
+        status["celery"] = "ok" if ping_result else "no_workers"
+    except Exception as e:
+        status["celery"] = f"error: {e}"
+
+    return JSONResponse(content=status)
