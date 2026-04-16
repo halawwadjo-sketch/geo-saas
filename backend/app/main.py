@@ -19,6 +19,9 @@ from typing import AsyncGenerator
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from app.config import settings
 
@@ -100,6 +103,14 @@ logging.config.dictConfig(LOGGING_CONFIG)
 logger = logging.getLogger("app")
 
 
+# ─── 全局限流器（60 次/分钟，基于客户端 IP）──────────────────────────────────────
+# 使用 slowapi，key_func 为客户端真实 IP；登录端点有额外的 5 次/分钟限制
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[f"{settings.RATE_LIMIT_PER_MINUTE}/minute"],
+)
+
+
 # ─── 应用生命周期管理 ──────────────────────────────────────────────────────────
 
 @asynccontextmanager
@@ -131,6 +142,17 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.is_development else None,
     lifespan=lifespan,
 )
+
+# ─── slowapi 限流中间件 ────────────────────────────────────────────────────────
+# 挂载到 app.state.limiter，异常处理器捕获 RateLimitExceeded → 返回 429
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# ─── 认证路由 ──────────────────────────────────────────────────────────────────
+# 在应用实例化后注册路由，避免在 lifespan 中重复注册
+from app.auth.routes import router as auth_router  # noqa: E402
+
+app.include_router(auth_router)
 
 # ─── CORS 中间件 ───────────────────────────────────────────────────────────────
 # 允许的跨域来源从环境变量 ALLOWED_ORIGINS 读取，避免硬编码
