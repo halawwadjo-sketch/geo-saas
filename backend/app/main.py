@@ -157,8 +157,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # ─── 认证路由 ──────────────────────────────────────────────────────────────────
 # 在应用实例化后注册路由，避免在 lifespan 中重复注册
 from app.auth.routes import router as auth_router  # noqa: E402
+from app.modules.collector.routes import router as collector_router  # noqa: E402
 
 app.include_router(auth_router)
+app.include_router(collector_router)
 
 # ─── CORS 中间件 ───────────────────────────────────────────────────────────────
 # 允许的跨域来源从环境变量 ALLOWED_ORIGINS 读取，避免硬编码
