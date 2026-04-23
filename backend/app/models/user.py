@@ -54,7 +54,7 @@ class User(TimestampMixin, Base):
 
     # 用户角色 — 使用 PostgreSQL 原生 ENUM 类型
     role: Mapped[UserRole] = mapped_column(
-        SAEnum(UserRole, name="user_role_enum", create_type=True),
+        SAEnum(UserRole, name="user_role_enum", create_type=False),
         nullable=False,
         default=UserRole.viewer,
         server_default=UserRole.viewer.value,

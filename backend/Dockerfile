@@ -20,6 +20,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 #   - 其他依赖由 playwright install --with-deps 负责安装
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    # weasyprint 运行时依赖（Cairo + Pango + GDK-PixBuf + CJK 字体）
+    libcairo2 \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libgdk-pixbuf-2.0-0 \
+    libffi-dev \
+    shared-mime-info \
+    fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 
 # 先复制依赖文件，利用 Docker 层缓存

@@ -68,7 +68,7 @@ class Client(TimestampMixin, Base):
 
     # 运营模式 — 使用 PostgreSQL 原生 ENUM 类型
     mode: Mapped[ClientMode] = mapped_column(
-        SAEnum(ClientMode, name="client_mode_enum", create_type=True),
+        SAEnum(ClientMode, name="client_mode_enum", create_type=False),
         nullable=False,
         default=ClientMode.maintain,
         server_default=ClientMode.maintain.value,
@@ -83,7 +83,7 @@ class Client(TimestampMixin, Base):
 
     # 入驻状态 — 用于引导用户完成配置流程
     onboarding_status: Mapped[OnboardingStatus] = mapped_column(
-        SAEnum(OnboardingStatus, name="onboarding_status_enum", create_type=True),
+        SAEnum(OnboardingStatus, name="onboarding_status_enum", create_type=False),
         nullable=False,
         default=OnboardingStatus.pending,
         server_default=OnboardingStatus.pending.value,

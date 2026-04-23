@@ -43,9 +43,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
-    # ─── LLM 配置 ─────────────────────────────────────────────────────────────
+    # ─── LLM 配置（兜底值；运行时优先从 system_configs 表读取） ─────────────────
     LLM_BASE_URL: str = "https://api.openai.com/v1"
-    LLM_API_KEY: str
+    LLM_API_KEY: str = ""  # 留空：由 admin UI 热配置到 system_configs 表
     LLM_MODEL: str = "gpt-4o-mini"
 
     # ─── CORS 配置 ─────────────────────────────────────────────────────────────

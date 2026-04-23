@@ -99,6 +99,7 @@ class DoubaoAdapter(SearchAdapter):
                     )
                     # 等待流式输出稳定：连续两次内容相同则认为输出完成
                     prev_text = ""
+                    stabilized = False
                     import asyncio  # noqa: PLC0415
 
                     for _ in range(30):  # 最多等待 60 秒
@@ -111,8 +112,26 @@ class DoubaoAdapter(SearchAdapter):
                         current_text = current_text.strip()
 
                         if current_text and current_text == prev_text:
+                            stabilized = True
                             break
                         prev_text = current_text
+
+                    # 流未稳定 → 视为采集失败（数据可能不完整，不应污染下游分析）
+                    if not stabilized:
+                        logger.warning(
+                            "豆包流式输出未在 60s 内稳定 keyword=%s len=%d",
+                            keyword,
+                            len(prev_text),
+                        )
+                        return RawSearchResult(
+                            engine=self.engine_name,
+                            keyword=keyword,
+                            location=location,
+                            raw_text=prev_text or "",
+                            collected_at=now_iso,
+                            success=False,
+                            error_message="stream_not_stabilized",
+                        )
 
                     # 4. 提取回答文本
                     raw_text = prev_text or ""

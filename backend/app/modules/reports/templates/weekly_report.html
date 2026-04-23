@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEO 周报 &mdash; {{ client_name }} &mdash; {{ period.start }} 至 {{ period.end }}</title>
+  <style>
+    /* ── 基础排版 ── */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #1a1a2e;
+      background: #f7f8fc;
+      padding: 32px;
+    }
+
+    /* ── 页头 ── */
+    .report-header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%);
+      color: #fff;
+      border-radius: 12px;
+      padding: 36px 40px;
+      margin-bottom: 32px;
+    }
+    .report-header .brand {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: 0.6;
+      margin-bottom: 8px;
+    }
+    .report-header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .report-header .period {
+      font-size: 13px;
+      opacity: 0.75;
+    }
+
+    /* ── 章节标题 ── */
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #0f3460;
+      border-left: 4px solid #e94560;
+      padding-left: 10px;
+      margin-bottom: 16px;
+      margin-top: 32px;
+    }
+
+    /* ── 概览指标卡片组 ── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 8px;
+    }
+    .metric-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px 18px;
+      box-shadow: 0 2px 8px rgba(15, 52, 96, 0.08);
+      border-top: 3px solid #e94560;
+    }
+    .metric-card .label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #666;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .metric-card .value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #0f3460;
+      line-height: 1;
+    }
+    .metric-card .unit {
+      font-size: 13px;
+      font-weight: 400;
+      color: #999;
+      margin-left: 3px;
+    }
+    .metric-card .sub {
+      font-size: 11px;
+      color: #aaa;
+      margin-top: 6px;
+    }
+
+    /* ── 通用表格 ── */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(15, 52, 96, 0.08);
+      margin-bottom: 8px;
+    }
+    .data-table thead tr {
+      background: #0f3460;
+      color: #fff;
+    }
+    .data-table thead th {
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .data-table tbody tr:nth-child(even) { background: #f4f6fb; }
+    .data-table tbody tr:hover { background: #eef1f8; }
+    .data-table tbody td {
+      padding: 11px 16px;
+      font-size: 13px;
+      border-bottom: 1px solid #eee;
+      vertical-align: middle;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+
+    /* ── 趋势标签 ── */
+    .trend-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+    .trend-up   { background: #d4edda; color: #155724; }
+    .trend-down { background: #f8d7da; color: #721c24; }
+    .trend-flat { background: #e9ecef; color: #495057; }
+
+    /* ── 严重级别标签 ── */
+    .severity-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .sev-critical { background: #721c24; color: #fff; }
+    .sev-high     { background: #f8d7da; color: #721c24; }
+    .sev-medium   { background: #fff3cd; color: #856404; }
+    .sev-low      { background: #d1ecf1; color: #0c5460; }
+
+    /* ── 分数显示 ── */
+    .score-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f3460;
+    }
+
+    /* ── 引擎标签列表 ── */
+    .engine-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+    .engine-tag {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: #e0e7ff;
+      color: #3730a3;
+      white-space: nowrap;
+    }
+
+    /* ── 空状态 ── */
+    .empty-state {
+      background: #fff;
+      border-radius: 10px;
+      padding: 32px;
+      text-align: center;
+      color: #aaa;
+      font-size: 13px;
+      box-shadow: 0 2px 8px rgba(15, 52, 96, 0.08);
+    }
+
+    /* ── 页脚 ── */
+    .report-footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid #dde;
+      font-size: 11px;
+      color: #bbb;
+      text-align: center;
+    }
+
+    /* ── PDF 分页控制 ── */
+    @media print {
+      body { background: #fff; padding: 16px; }
+      .page-break { page-break-before: always; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 页头 -->
+  <div class="report-header">
+    <div class="brand">GEO SaaS &mdash; AI 搜索引擎优化平台</div>
+    <h1>GEO 周报 &mdash; {{ client_name }}</h1>
+    <div class="period">统计周期：{{ period.start }} 至 {{ period.end }}</div>
+  </div>
+
+  <!-- 板块一：概览指标卡片 -->
+  <div class="section-title">概览指标</div>
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="label">总采集次数</div>
+      <div class="value">{{ summary.total_collections }}<span class="unit">次</span></div>
+      <div class="sub">本周全部引擎合计</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">提及率</div>
+      <div class="value">{{ "%.1f"|format(summary.mention_rate * 100) }}<span class="unit">%</span></div>
+      <div class="sub">有提及 / 总采集</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">质量通过率</div>
+      <div class="value">{{ "%.1f"|format(summary.quality_pass_rate * 100) }}<span class="unit">%</span></div>
+      <div class="sub">质检通过 / 总采集</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">待处理诊断</div>
+      <div class="value">{{ summary.total_diagnoses_open }}<span class="unit">项</span></div>
+      <div class="sub">生成内容：{{ summary.contents_generated }} 篇</div>
+    </div>
+  </div>
+
+  <!-- 板块二：各引擎评分 -->
+  <div class="section-title">各引擎评分</div>
+  {% if scores %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>引擎</th>
+        <th>本周最新总分</th>
+        <th>周环比</th>
+        <th>趋势</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in scores %}
+      <tr>
+        <td><strong>{{ s.engine }}</strong></td>
+        <td><span class="score-val">{{ s.latest_total }}</span></td>
+        <td>
+          {% if s.delta > 0 %}+{{ s.delta }}{% elif s.delta < 0 %}{{ s.delta }}{% else %}&mdash;{% endif %}
+        </td>
+        <td>
+          {% if s.trend == "up" %}
+            <span class="trend-badge trend-up">上升</span>
+          {% elif s.trend == "down" %}
+            <span class="trend-badge trend-down">下降</span>
+          {% else %}
+            <span class="trend-badge trend-flat">持平</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">本周暂无评分数据</div>
+  {% endif %}
+
+  <!-- 板块三：Top 诊断问题 -->
+  <div class="section-title">Top 诊断问题</div>
+  {% if top_issues %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>优化维度</th>
+        <th>严重级别</th>
+        <th>修复建议</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for issue in top_issues %}
+      <tr>
+        <td><strong>{{ issue.dimension }}</strong></td>
+        <td>
+          <span class="severity-badge sev-{{ issue.severity }}">{{ issue.severity }}</span>
+        </td>
+        <td>{{ issue.fix_suggestion or "&mdash;" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">暂无待处理的诊断问题</div>
+  {% endif %}
+
+  <!-- 板块四：关键词表现 TOP 10 -->
+  <div class="section-title">关键词表现 TOP 10</div>
+  {% if keyword_breakdown %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>关键词</th>
+        <th>本周提及次数</th>
+        <th>覆盖引擎</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for kw in keyword_breakdown %}
+      <tr>
+        <td style="color:#999;font-size:12px;">{{ loop.index }}</td>
+        <td><strong>{{ kw.keyword }}</strong></td>
+        <td>{{ kw.mentions }}</td>
+        <td>
+          <div class="engine-tags">
+            {% for eng in kw.engines %}
+              <span class="engine-tag">{{ eng }}</span>
+            {% endfor %}
+            {% if not kw.engines %}
+              <span style="color:#ccc;font-size:11px;">无</span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">本周暂无关键词提及数据</div>
+  {% endif %}
+
+  <!-- 页脚 -->
+  <div class="report-footer">
+    本报告由 GEO SaaS 自动生成 &mdash; {{ period.start }} 至 {{ period.end }} &mdash; {{ client_name }}
+  </div>
+
+</body>
+</html>

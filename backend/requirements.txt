@@ -61,3 +61,13 @@ factory-boy>=3.3.0,<4.0.0
 testcontainers[postgres]>=4.9.0,<5.0.0
 # Redis mock（无需真实 Redis 的单元测试）
 fakeredis[aioredis]>=2.26.0,<3.0.0
+
+# ─── HTML 解析 / 模板 / PDF ───────────────────────────────────────────────────
+# beautifulsoup4：sources 模块解析高德/大众点评 HTML
+beautifulsoup4>=4.12.0,<5.0.0
+# lxml：bs4 的高性能解析器后端
+lxml>=5.3.0,<6.0.0
+# Jinja2：reports 模块的 HTML 模板渲染
+jinja2>=3.1.0,<4.0.0
+# weasyprint：HTML → PDF 渲染（需要系统依赖 Cairo/Pango）
+weasyprint>=63.0,<64.0

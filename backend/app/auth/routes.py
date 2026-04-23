@@ -9,12 +9,10 @@
 - POST /logout  — 吊销 refresh_token
 """
 
-from __future__ import annotations
-
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from passlib.context import CryptContext
+import bcrypt
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -35,8 +33,23 @@ from app.schemas.auth import LoginRequest, TokenPayload, TokenResponse
 
 logger = logging.getLogger("app.auth")
 
-# ─── 密码哈希上下文（bcrypt）─────────────────────────────────────────────────────
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# ─── 密码哈希（直接使用 bcrypt，绕过 passlib 1.7.4 与 bcrypt 5.x 的兼容性问题）───
+class _PwdContext:
+    """bcrypt 封装，提供 passlib 风格的 hash/verify API。"""
+
+    @staticmethod
+    def hash(password: str) -> str:
+        return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+    @staticmethod
+    def verify(password: str, hashed: str) -> bool:
+        try:
+            return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
+        except (ValueError, TypeError):
+            return False
+
+
+_pwd_context = _PwdContext()
 
 # ─── 限流器（登录端点 5 次/分钟）────────────────────────────────────────────────
 # 此处创建局部 limiter，挂载到路由；全局限流在 main.py 处理

@@ -103,7 +103,7 @@ class OptimizationTask(TimestampMixin, Base):
 
     # 优先级 — 使用 PostgreSQL 原生 ENUM 类型
     priority: Mapped[TaskPriority] = mapped_column(
-        SAEnum(TaskPriority, name="task_priority_enum", create_type=True),
+        SAEnum(TaskPriority, name="task_priority_enum", create_type=False),
         nullable=False,
     )
 
@@ -127,7 +127,7 @@ class OptimizationTask(TimestampMixin, Base):
 
     # 执行状态 — 默认为 pending
     status: Mapped[TaskStatus] = mapped_column(
-        SAEnum(TaskStatus, name="task_status_enum", create_type=True),
+        SAEnum(TaskStatus, name="task_status_enum", create_type=False),
         nullable=False,
         default=TaskStatus.pending,
         server_default=TaskStatus.pending.value,

@@ -72,7 +72,7 @@ class Keyword(TimestampMixin, Base):
 
     # 意图层级 — 使用 PostgreSQL 原生 ENUM 类型
     intent_tier: Mapped[IntentTier] = mapped_column(
-        SAEnum(IntentTier, name="intent_tier_enum", create_type=True),
+        SAEnum(IntentTier, name="intent_tier_enum", create_type=False),
         nullable=False,
     )
 
@@ -91,7 +91,7 @@ class Keyword(TimestampMixin, Base):
 
     # 关键词状态 — 使用 PostgreSQL 原生 ENUM 类型
     status: Mapped[KeywordStatus] = mapped_column(
-        SAEnum(KeywordStatus, name="keyword_status_enum", create_type=True),
+        SAEnum(KeywordStatus, name="keyword_status_enum", create_type=False),
         nullable=False,
         default=KeywordStatus.active,
         server_default=KeywordStatus.active.value,

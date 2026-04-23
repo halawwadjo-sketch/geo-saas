@@ -35,6 +35,7 @@ from app.models.report_access_log import ReportAccessLog
 from app.models.audit_log import AuditLog
 from app.models.event import Event, EventStatus
 from app.models.cost_tracking import CostTracking
+from app.models.system_config import SystemConfig
 
 __all__ = [
     # 基类
@@ -77,4 +78,5 @@ __all__ = [
     "Event",
     "EventStatus",
     "CostTracking",
+    "SystemConfig",
 ]

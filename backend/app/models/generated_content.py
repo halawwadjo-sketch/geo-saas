@@ -124,7 +124,7 @@ class GeneratedContent(TimestampMixin, Base):
 
     # 内容状态 — 默认为 draft
     status: Mapped[ContentStatus] = mapped_column(
-        SAEnum(ContentStatus, name="content_status_enum", create_type=True),
+        SAEnum(ContentStatus, name="content_status_enum", create_type=False),
         nullable=False,
         default=ContentStatus.draft,
         server_default=ContentStatus.draft.value,

@@ -16,7 +16,18 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ENUM as PGEnum, JSONB, UUID
+
+
+def _enum(*values: str, name: str) -> PGEnum:
+    """
+    PostgreSQL ENUM 列类型辅助器。
+
+    关键：使用 `postgresql.ENUM` 而非 `sa.Enum`，后者会忽略 `create_type=False`
+    参数，导致 SQLAlchemy 在 create_table 的 before_create 事件里自动发出
+    CREATE TYPE，与我们预先创建的 ENUM 冲突。
+    """
+    return PGEnum(*values, name=name, create_type=False)
 
 # revision identifiers
 revision: str = "001"
@@ -68,46 +79,32 @@ RLS_TABLES_WITH_CLIENT_ID = [
 def upgrade() -> None:
     # ═══════════════════════════════════════════════════════════════════════════
     # 第一部分：创建 PostgreSQL ENUM 类型（表创建前必须存在）
+    # 使用 DO 块保证幂等：如果类型已由 SQLAlchemy 的元数据 before_create 钩子
+    # 提前建好，就不会抛 DuplicateObjectError
     # ═══════════════════════════════════════════════════════════════════════════
 
-    # MerchantRelation.relation_type
-    op.execute("CREATE TYPE relation_type_enum AS ENUM ('parent', 'sibling', 'franchise')")
+    def _create_enum(name: str, values: list[str]) -> None:
+        vals = ", ".join(f"'{v}'" for v in values)
+        op.execute(
+            f"DO $$ BEGIN "
+            f"IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = '{name}') THEN "
+            f"CREATE TYPE {name} AS ENUM ({vals}); "
+            f"END IF; END $$;"
+        )
 
-    # Client.mode — 运营模式
-    op.execute("CREATE TYPE client_mode_enum AS ENUM ('attack', 'maintain', 'emergency')")
-
-    # Client.onboarding_status — 入驻进度
-    op.execute("CREATE TYPE onboarding_status_enum AS ENUM ('pending', 'collected', 'keywords_set', 'completed')")
-
-    # User.role — 仅 admin/viewer 两个角色
-    op.execute("CREATE TYPE user_role_enum AS ENUM ('admin', 'viewer')")
-
-    # Keyword.intent_tier — T1/T2/T3 意图层级
-    op.execute("CREATE TYPE intent_tier_enum AS ENUM ('T1', 'T2', 'T3')")
-
-    # Keyword.status
-    op.execute("CREATE TYPE keyword_status_enum AS ENUM ('active', 'paused', 'archived')")
-
-    # SourceRecord.consistency_status
-    op.execute("CREATE TYPE consistency_status_enum AS ENUM ('consistent', 'inconsistent', 'missing')")
-
-    # DiagnosticIssue.severity
-    op.execute("CREATE TYPE issue_severity_enum AS ENUM ('critical', 'high', 'medium', 'low')")
-
-    # DiagnosticIssue.status — wont_fix 不是 ignored
-    op.execute("CREATE TYPE issue_status_enum AS ENUM ('open', 'in_progress', 'resolved', 'wont_fix')")
-
-    # OptimizationTask.priority
-    op.execute("CREATE TYPE task_priority_enum AS ENUM ('urgent', 'high', 'medium', 'low')")
-
-    # OptimizationTask.status
-    op.execute("CREATE TYPE task_status_enum AS ENUM ('pending', 'assigned', 'in_progress', 'completed', 'cancelled')")
-
-    # GeneratedContent.status — 含 reviewing
-    op.execute("CREATE TYPE content_status_enum AS ENUM ('draft', 'reviewing', 'approved', 'published', 'rejected')")
-
-    # Event.status
-    op.execute("CREATE TYPE event_status_enum AS ENUM ('pending', 'processed', 'failed')")
+    _create_enum("relation_type_enum", ["parent", "sibling", "franchise"])
+    _create_enum("client_mode_enum", ["attack", "maintain", "emergency"])
+    _create_enum("onboarding_status_enum", ["pending", "collected", "keywords_set", "completed"])
+    _create_enum("user_role_enum", ["admin", "viewer"])
+    _create_enum("intent_tier_enum", ["T1", "T2", "T3"])
+    _create_enum("keyword_status_enum", ["active", "paused", "archived"])
+    _create_enum("consistency_status_enum", ["consistent", "inconsistent", "missing"])
+    _create_enum("issue_severity_enum", ["critical", "high", "medium", "low"])
+    _create_enum("issue_status_enum", ["open", "in_progress", "resolved", "wont_fix"])
+    _create_enum("task_priority_enum", ["urgent", "high", "medium", "low"])
+    _create_enum("task_status_enum", ["pending", "assigned", "in_progress", "completed", "cancelled"])
+    _create_enum("content_status_enum", ["draft", "reviewing", "approved", "published", "rejected"])
+    _create_enum("event_status_enum", ["pending", "processed", "failed"])
 
     # ═══════════════════════════════════════════════════════════════════════════
     # 第二部分：创建表（严格对照 ORM 模型，按外键依赖顺序）
@@ -148,7 +145,7 @@ def upgrade() -> None:
         ),
         sa.Column(
             "relation_type",
-            sa.Enum("parent", "sibling", "franchise", name="relation_type_enum", create_type=False),
+            _enum("parent", "sibling", "franchise", name="relation_type_enum"),
             nullable=False,
         ),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
@@ -168,14 +165,14 @@ def upgrade() -> None:
         ),
         sa.Column(
             "mode",
-            sa.Enum("attack", "maintain", "emergency", name="client_mode_enum", create_type=False),
+            _enum("attack", "maintain", "emergency", name="client_mode_enum"),
             nullable=False,
             server_default="maintain",
         ),
         sa.Column("config", JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column(
             "onboarding_status",
-            sa.Enum("pending", "collected", "keywords_set", "completed", name="onboarding_status_enum", create_type=False),
+            _enum("pending", "collected", "keywords_set", "completed", name="onboarding_status_enum"),
             nullable=False,
             server_default="pending",
         ),
@@ -194,7 +191,7 @@ def upgrade() -> None:
         sa.Column("hashed_password", sa.String(255), nullable=False),
         sa.Column(
             "role",
-            sa.Enum("admin", "viewer", name="user_role_enum", create_type=False),
+            _enum("admin", "viewer", name="user_role_enum"),
             nullable=False,
             server_default="viewer",
         ),
@@ -218,14 +215,14 @@ def upgrade() -> None:
         sa.Column("keyword", sa.String(500), nullable=False),
         sa.Column(
             "intent_tier",
-            sa.Enum("T1", "T2", "T3", name="intent_tier_enum", create_type=False),
+            _enum("T1", "T2", "T3", name="intent_tier_enum"),
             nullable=False,
         ),
         sa.Column("cluster_id", sa.String(100), nullable=True),
         sa.Column("seasonal_tags", JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
         sa.Column(
             "status",
-            sa.Enum("active", "paused", "archived", name="keyword_status_enum", create_type=False),
+            _enum("active", "paused", "archived", name="keyword_status_enum"),
             nullable=False,
             server_default="active",
         ),
@@ -281,7 +278,7 @@ def upgrade() -> None:
         sa.Column("field_value", sa.Text, nullable=True),
         sa.Column(
             "consistency_status",
-            sa.Enum("consistent", "inconsistent", "missing", name="consistency_status_enum", create_type=False),
+            _enum("consistent", "inconsistent", "missing", name="consistency_status_enum"),
             nullable=False,
         ),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
@@ -356,7 +353,7 @@ def upgrade() -> None:
         sa.Column("dimension", sa.String(100), nullable=False),
         sa.Column(
             "severity",
-            sa.Enum("critical", "high", "medium", "low", name="issue_severity_enum", create_type=False),
+            _enum("critical", "high", "medium", "low", name="issue_severity_enum"),
             nullable=False,
         ),
         sa.Column("impact_score", sa.Float, nullable=False),
@@ -365,7 +362,7 @@ def upgrade() -> None:
         sa.Column("expected_gain", sa.Float, nullable=True),
         sa.Column(
             "status",
-            sa.Enum("open", "in_progress", "resolved", "wont_fix", name="issue_status_enum", create_type=False),
+            _enum("open", "in_progress", "resolved", "wont_fix", name="issue_status_enum"),
             nullable=False,
             server_default="open",
         ),
@@ -392,7 +389,7 @@ def upgrade() -> None:
         sa.Column("category", sa.String(100), nullable=False),
         sa.Column(
             "priority",
-            sa.Enum("urgent", "high", "medium", "low", name="task_priority_enum", create_type=False),
+            _enum("urgent", "high", "medium", "low", name="task_priority_enum"),
             nullable=False,
         ),
         sa.Column("expected_gain", sa.Float, nullable=True),
@@ -400,7 +397,7 @@ def upgrade() -> None:
         sa.Column("roi_score", sa.Float, nullable=True),
         sa.Column(
             "status",
-            sa.Enum("pending", "assigned", "in_progress", "completed", "cancelled", name="task_status_enum", create_type=False),
+            _enum("pending", "assigned", "in_progress", "completed", "cancelled", name="task_status_enum"),
             nullable=False,
             server_default="pending",
         ),
@@ -441,7 +438,7 @@ def upgrade() -> None:
         sa.Column("sensitive_flags", JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column(
             "status",
-            sa.Enum("draft", "reviewing", "approved", "published", "rejected", name="content_status_enum", create_type=False),
+            _enum("draft", "reviewing", "approved", "published", "rejected", name="content_status_enum"),
             nullable=False,
             server_default="draft",
         ),
@@ -547,7 +544,7 @@ def upgrade() -> None:
         sa.Column("payload", JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column(
             "status",
-            sa.Enum("pending", "processed", "failed", name="event_status_enum", create_type=False),
+            _enum("pending", "processed", "failed", name="event_status_enum"),
             nullable=False,
             server_default="pending",
         ),

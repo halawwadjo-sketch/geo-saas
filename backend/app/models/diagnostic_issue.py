@@ -76,7 +76,7 @@ class DiagnosticIssue(TimestampMixin, Base):
 
     # 严重级别 — 使用 PostgreSQL 原生 ENUM 类型
     severity: Mapped[IssueSeverity] = mapped_column(
-        SAEnum(IssueSeverity, name="issue_severity_enum", create_type=True),
+        SAEnum(IssueSeverity, name="issue_severity_enum", create_type=False),
         nullable=False,
     )
 
@@ -106,7 +106,7 @@ class DiagnosticIssue(TimestampMixin, Base):
 
     # 处理状态 — 默认为 open
     status: Mapped[IssueStatus] = mapped_column(
-        SAEnum(IssueStatus, name="issue_status_enum", create_type=True),
+        SAEnum(IssueStatus, name="issue_status_enum", create_type=False),
         nullable=False,
         default=IssueStatus.open,
         server_default=IssueStatus.open.value,

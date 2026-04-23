@@ -81,7 +81,7 @@ class SourceRecord(TimestampMixin, Base):
 
     # 数据一致性状态 — 使用 PostgreSQL 原生 ENUM 类型
     consistency_status: Mapped[ConsistencyStatus] = mapped_column(
-        SAEnum(ConsistencyStatus, name="consistency_status_enum", create_type=True),
+        SAEnum(ConsistencyStatus, name="consistency_status_enum", create_type=False),
         nullable=False,
     )
 

@@ -6,7 +6,15 @@ Alembic 迁移环境配置 — 异步模式
 """
 
 import asyncio
+import sys
 from logging.config import fileConfig
+from pathlib import Path
+
+# 确保项目根目录在 sys.path 中，使 `app.*` 包能被 import
+# 这样在容器内或本地运行 `alembic upgrade head` 都能正确解析模块
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
 from alembic import context
 from sqlalchemy import pool

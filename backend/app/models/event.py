@@ -63,7 +63,7 @@ class Event(TimestampMixin, Base):
 
     # 处理状态 — 默认为 pending
     status: Mapped[EventStatus] = mapped_column(
-        SAEnum(EventStatus, name="event_status_enum", create_type=True),
+        SAEnum(EventStatus, name="event_status_enum", create_type=False),
         nullable=False,
         default=EventStatus.pending,
         server_default=EventStatus.pending.value,

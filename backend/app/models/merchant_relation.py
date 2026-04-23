@@ -72,7 +72,7 @@ class MerchantRelation(TimestampMixin, Base):
 
     # 关系类型 — 使用 PostgreSQL 原生 ENUM 类型
     relation_type: Mapped[RelationType] = mapped_column(
-        SAEnum(RelationType, name="relation_type_enum", create_type=True),
+        SAEnum(RelationType, name="relation_type_enum", create_type=False),
         nullable=False,
     )
 

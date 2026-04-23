@@ -58,20 +58,26 @@ async def collect_for_client(self, client_id: str) -> dict:
     """
     客户级采集入口。
 
-    查询该客户所有启用关键词，按策略过滤，分发单词任务。
+    查询该客户所有启用关键词，按策略过滤，使用 scheduler 均匀分散任务时间，
+    并强制同引擎 ≥5分钟间隔，避免集中触发反爬。
     """
-    from datetime import datetime, timezone
-
-    from sqlalchemy import select
+    from sqlalchemy import desc, select
 
     from app.database import get_service_session
+    from app.models.collection_result import CollectionResult
     from app.models.keyword import Keyword, KeywordStatus
+    from app.modules.collector.scheduler import (
+        distribute_collection_times,
+        enforce_min_interval,
+    )
     from app.modules.collector.strategy import should_collect
 
     logger.info("collect_for_client: client_id=%s", client_id)
 
     client_uuid = UUID(client_id)
+    engines = ["doubao", "tongyi"]
 
+    # 1. 读取该客户所有活跃关键词 + 每个关键词最近一次采集时间
     async with get_service_session(client_id=client_uuid) as session:
         result = await session.execute(
             select(Keyword).where(
@@ -81,24 +87,60 @@ async def collect_for_client(self, client_id: str) -> dict:
         )
         keywords = result.scalars().all()
 
-    engines = ["doubao", "tongyi"]
-    dispatched = 0
+        # 查询每个关键词的最近采集时间（按 created_at 降序取 1 条）
+        last_collected_map: dict = {}
+        for kw in keywords:
+            last_res = await session.execute(
+                select(CollectionResult.created_at)
+                .where(CollectionResult.keyword_id == kw.id)
+                .order_by(desc(CollectionResult.created_at))
+                .limit(1)
+            )
+            last_ts = last_res.scalar_one_or_none()
+            if last_ts is not None:
+                last_collected_map[str(kw.id)] = last_ts
 
+    # 2. 策略过滤：根据上次采集时间 + 关键词分层决定是否需要采集
+    kept_keywords: list[Keyword] = []
     for kw in keywords:
-        # 策略过滤：检查是否需要采集（last_collected_at 暂用 None，实际应从 DB 读取）
-        if not should_collect(kw.keyword, last_collected_at=None):
+        last_collected_at = last_collected_map.get(str(kw.id))
+        if not should_collect(kw.keyword, last_collected_at=last_collected_at):
             logger.debug(
-                "collect_for_client: 跳过关键词 keyword=%s（未到采集时间）",
+                "collect_for_client: 跳过关键词 keyword=%s last_at=%s（未到采集时间）",
                 kw.keyword,
+                last_collected_at,
             )
             continue
+        kept_keywords.append(kw)
 
-        for engine in engines:
-            collect_single_keyword.delay(client_id, str(kw.id), engine)
-            dispatched += 1
+    if not kept_keywords:
+        logger.info("collect_for_client: client_id=%s 无需采集的关键词", client_id)
+        return {"client_id": client_id, "dispatched": 0}
+
+    # 3. 使用 scheduler 分散任务时间，强制同引擎 ≥5分钟间隔
+    keyword_texts = [kw.keyword for kw in kept_keywords]
+    schedules = distribute_collection_times(keyword_texts, engines)
+    schedules = enforce_min_interval(schedules)
+
+    # 建立 keyword -> id 映射（同名关键词取第一个）
+    keyword_to_id: dict[str, str] = {}
+    for kw in kept_keywords:
+        keyword_to_id.setdefault(kw.keyword, str(kw.id))
+
+    # 4. 按 scheduled_at 使用 apply_async(eta=...) 派发任务
+    dispatched = 0
+    for sched in schedules:
+        keyword_id = keyword_to_id.get(sched.keyword)
+        if keyword_id is None:
+            continue
+        collect_single_keyword.apply_async(
+            args=[client_id, keyword_id, sched.engine],
+            eta=sched.scheduled_at,
+        )
+        dispatched += 1
 
     logger.info(
-        "collect_for_client: client_id=%s 分发 %d 个采集任务",
+        "collect_for_client: client_id=%s 分发 %d 个采集任务（已按间隔分散）",
         client_id,
         dispatched,
     )
@@ -138,6 +180,11 @@ async def collect_single_keyword(
     from app.models.keyword import Keyword
     from app.modules.collector.degradation import degradation_manager
     from app.modules.collector.dual_channel import DualChannelAdapter
+    from app.modules.collector.scheduler import playwright_semaphore
+
+    # Playwright 类引擎需要全局并发限制（防风控）。
+    # 通义（OpenAI 兼容 API）不走 Playwright，无需信号量。
+    PLAYWRIGHT_ENGINES = {"doubao"}
 
     logger.info(
         "collect_single_keyword: client_id=%s keyword_id=%s engine=%s",
@@ -187,10 +234,18 @@ async def collect_single_keyword(
             )
             return {"skipped": True, "reason": "cost_limit_exceeded"}
 
-    # 4. 执行采集
+    # 4. 执行采集（Playwright 引擎受全局信号量保护，限制同时 ≤4 个浏览器）
     adapter = DualChannelAdapter()
     try:
-        raw_result = await adapter.query_single(engine, keyword_text, location=None)
+        if engine in PLAYWRIGHT_ENGINES:
+            async with playwright_semaphore:
+                raw_result = await adapter.query_single(
+                    engine, keyword_text, location=None
+                )
+        else:
+            raw_result = await adapter.query_single(
+                engine, keyword_text, location=None
+            )
     except Exception as exc:
         logger.error(
             "collect_single_keyword: 采集异常 engine=%s keyword=%s error=%s",
