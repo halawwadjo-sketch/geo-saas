@@ -1,0 +1,47 @@
+name: CodeQL 安全扫描
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    # 每周一 UTC 02:30 运行（北京时间周一 10:30）
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    name: 安全分析 (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      # CodeQL 需要读取代码、写入安全事件
+      actions: read
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language:
+          - python
+          - javascript-typescript
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 初始化 CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          # 使用默认安全查询集（security-and-quality）
+          queries: security-and-quality
+
+      - name: 自动构建（CodeQL 自动识别语言）
+        uses: github/codeql-action/autobuild@v3
+
+      - name: 执行 CodeQL 分析
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"

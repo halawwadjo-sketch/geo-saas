@@ -1,22 +1,19 @@
 import http from './http'
-import type { Report, ReportGenerateRequest, PaginatedResponse } from '@/types'
+import type { GenerateReportRequest, ReportSnapshot, ReportSnapshotDetail } from '@/types'
 
 export const reportsApi = {
-  list(clientId: number, page = 1, limit = 20) {
-    return http.get<PaginatedResponse<Report>>(`/api/v1/clients/${clientId}/reports`, {
-      params: { page, limit },
-    })
+  /** 获取报告快照列表（时间倒序） */
+  list(clientId: string) {
+    return http.get<ReportSnapshot[]>(`/api/v1/clients/${clientId}/reports/`)
   },
 
-  generate(clientId: number, data: ReportGenerateRequest) {
-    return http.post<Report>(`/api/v1/clients/${clientId}/reports/generate`, data)
+  /** 获取报告快照详情（含完整 snapshot_data） */
+  get(clientId: string, snapshotId: string) {
+    return http.get<ReportSnapshotDetail>(`/api/v1/clients/${clientId}/reports/${snapshotId}`)
   },
 
-  downloadUrl(clientId: number, reportId: number) {
-    return `${import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'}/api/v1/clients/${clientId}/reports/${reportId}/download`
-  },
-
-  delete(clientId: number, reportId: number) {
-    return http.delete(`/api/v1/clients/${clientId}/reports/${reportId}`)
+  /** 触发生成本周报告 */
+  generate(clientId: string, data: GenerateReportRequest) {
+    return http.post<ReportSnapshot>(`/api/v1/clients/${clientId}/reports/generate`, data)
   },
 }

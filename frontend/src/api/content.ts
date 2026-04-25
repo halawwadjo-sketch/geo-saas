@@ -1,22 +1,24 @@
 import http from './http'
-import type { ContentItem, ContentGenerateRequest, PaginatedResponse } from '@/types'
+import type { ContentGenerateRequest, ContentItem, ContentUpdateStatusRequest } from '@/types'
 
 export const contentApi = {
-  list(clientId: number, page = 1, limit = 20) {
-    return http.get<PaginatedResponse<ContentItem>>(`/api/v1/clients/${clientId}/contents`, {
-      params: { page, limit },
-    })
+  /** 获取内容列表，支持按 status 过滤 */
+  list(clientId: string, params?: { status?: string; platform?: string; limit?: number; offset?: number }) {
+    return http.get<ContentItem[]>(`/api/v1/clients/${clientId}/contents/`, { params })
   },
 
-  get(clientId: number, contentId: number) {
+  /** 获取内容详情 */
+  get(clientId: string, contentId: string) {
     return http.get<ContentItem>(`/api/v1/clients/${clientId}/contents/${contentId}`)
   },
 
-  generate(clientId: number, data: ContentGenerateRequest) {
-    return http.post<ContentItem>(`/api/v1/clients/${clientId}/contents/generate`, data)
+  /** 同步生成内容 */
+  generate(clientId: string, data: ContentGenerateRequest) {
+    return http.post<ContentItem[]>(`/api/v1/clients/${clientId}/contents/generate`, data)
   },
 
-  delete(clientId: number, contentId: number) {
-    return http.delete(`/api/v1/clients/${clientId}/contents/${contentId}`)
+  /** 更新内容状态 */
+  updateStatus(clientId: string, contentId: string, data: ContentUpdateStatusRequest) {
+    return http.patch<ContentItem>(`/api/v1/clients/${clientId}/contents/${contentId}/status`, data)
   },
 }

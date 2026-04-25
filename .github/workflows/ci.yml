@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  # ─── Job A: 后端测试 ───────────────────────────────────────────────────────────
+  backend-test:
+    name: 后端测试 (pytest + testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # 注意：conftest.py 使用 testcontainers[postgres] 在测试进程内自动启动 PostgreSQL 16
+    # 容器。ubuntu-latest 内置 Docker，testcontainers 会直接使用宿主 Docker daemon。
+    # Redis 由 fakeredis[aioredis] 完全 mock，无需任何外部服务。
+    # 因此本 job 不需要 services 节。
+
+    env:
+      # testcontainers 自动构建连接串，但 app 启动时仍需这些变量通过 pydantic-settings 校验
+      # 实际测试中 conftest.py 会覆盖 async_session_factory，这些值仅供启动阶段用
+      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET_KEY: ci-test-secret-key-not-used-in-production
+      JWT_ALGORITHM: HS256
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      JWT_REFRESH_TOKEN_EXPIRE_DAYS: 7
+      # Celery broker（测试中不实际连接）
+      CELERY_BROKER_URL: redis://localhost:6379/1
+      CELERY_RESULT_BACKEND: redis://localhost:6379/2
+      # 其他可选配置（测试不会实际调用外部服务）
+      OPENAI_API_KEY: sk-test-placeholder
+      OPENAI_BASE_URL: https://api.openai.com/v1
+      # testcontainers 在 CI 中使用宿主 Docker socket
+      TESTCONTAINERS_RYUK_DISABLED: true
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: 安装后端依赖
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      # 注意：不安装 playwright 浏览器驱动。playwright 包已在 requirements.txt 中
+      # 作为爬虫依赖引入，但 CI 不跑浏览器测试，跳过 `playwright install` 节约时间。
+
+      - name: 运行 pytest
+        working-directory: backend
+        run: pytest --no-cov -q --tb=short
+
+      - name: 上传 pytest 失败日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-logs
+          path: |
+            backend/.pytest_cache/
+            backend/pytest.ini
+          retention-days: 7
+
+  # ─── Job B: 前端类型检查 ───────────────────────────────────────────────────────
+  frontend-typecheck:
+    name: 前端类型检查 (vue-tsc)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: frontend
+        run: npm ci
+
+      - name: 运行 TypeScript 类型检查
+        working-directory: frontend
+        run: npm run type-check
+
+  # ─── Job C: 前端生产构建 ───────────────────────────────────────────────────────
+  frontend-build:
+    name: 前端生产构建 (vite build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: frontend
+        run: npm ci
+
+      - name: 运行生产构建
+        working-directory: frontend
+        run: npm run build
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          retention-days: 7

@@ -1,0 +1,102 @@
+name: Bug 报告
+description: 报告一个可复现的 Bug
+title: "fix: <简短描述>"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提交 Bug 报告！请尽量填写完整，有助于快速定位问题。
+
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 症状描述
+      description: 发生了什么？和预期行为有什么不同？
+      placeholder: |
+        例：点击"生成报告"按钮后，页面显示 500 错误，控制台报 TypeError。
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤
+      description: 如何稳定复现这个问题？
+      placeholder: |
+        1. 登录账号
+        2. 进入"关键词监测"页面
+        3. 点击"新增关键词"
+        4. 输入 xxx 并提交
+        5. 看到报错
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      description: 你期望发生什么？
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 实际发生了什么？
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment_os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS 14 (Sonoma)
+        - macOS 13 (Ventura)
+        - Ubuntu 22.04
+        - Ubuntu 24.04
+        - 其他 Linux
+    validations:
+      required: true
+
+  - type: input
+    id: docker_version
+    attributes:
+      label: Docker 版本
+      placeholder: "例：Docker Desktop 4.34.0"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: 浏览器（前端问题必填）
+      options:
+        - Chrome
+        - Firefox
+        - Safari
+        - Edge
+        - 不涉及前端
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 报错信息
+      description: 粘贴 `docker-compose logs` 输出或浏览器控制台报错。
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: 其他补充
+      description: 截图、相关 issue 链接、已尝试的解决方法等。
+    validations:
+      required: false
