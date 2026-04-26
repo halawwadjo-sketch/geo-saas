@@ -49,103 +49,107 @@ export interface Client {
 
 // ==================== 关键词 ====================
 
+export type IntentTier = 'T1' | 'T2' | 'T3'
+export type KeywordStatus = 'active' | 'paused' | 'archived'
+
 export interface Keyword {
-  id: number
+  id: string          // UUID 字符串
   client_id: string
   keyword: string
-  category?: string
-  search_volume?: number
-  difficulty?: number
+  intent_tier: IntentTier
+  status: KeywordStatus
+  seasonal_tags: string[]
+  cluster_id: string | null
   created_at: string
+  updated_at: string
 }
 
 export interface KeywordCreateRequest {
   keyword: string
-  category?: string
+  intent_tier: IntentTier
+  status?: KeywordStatus
+  seasonal_tags?: string[]
+}
+
+export interface KeywordUpdateRequest {
+  keyword?: string
+  intent_tier?: IntentTier
+  status?: KeywordStatus
+  seasonal_tags?: string[]
 }
 
 // ==================== 评分 ====================
 
+// 单条评分记录（/scoring/latest 和 /scoring/history 返回的元素）
 export interface ScoreRecord {
-  id: number
-  client_id: string
-  keyword_id: number
-  keyword: string
-  score: number
-  rank?: number
-  source: string
-  recorded_at: string
+  id: string
+  engine: string
+  total_score: number
+  dimension_scores: Record<string, number>
+  confidence_levels: Record<string, number>
+  created_at: string
 }
 
-export interface ScoreTrend {
-  date: string
-  score: number
-  keyword: string
-}
-
-export interface ScoreOverview {
-  client_id: string
-  avg_score: number
-  total_keywords: number
-  top_keywords: ScoreRecord[]
-  trend: ScoreTrend[]
-}
-
-// ==================== 诊断 ====================
-
-export interface Diagnosis {
-  id: number
-  client_id: string
-  title: string
-  severity: 'critical' | 'warning' | 'info'
-  category: string
-  description: string
-  recommendation: string
-  status: 'open' | 'resolved' | 'ignored'
+// 诊断问题（/scoring/diagnoses 返回的元素）
+export interface DiagnosticIssue {
+  id: string
+  dimension: string
+  severity: 'critical' | 'high' | 'medium' | 'low'
+  impact_score: number
+  fix_suggestion: string | null
+  fix_difficulty: string | null
+  expected_gain: number | null
+  status: 'open' | 'in_progress' | 'resolved' | 'wont_fix'
   created_at: string
 }
 
 // ==================== 内容 ====================
 
+export type ContentStatus = 'draft' | 'reviewing' | 'approved' | 'published' | 'rejected'
+
 export interface ContentItem {
-  id: number
+  id: string          // UUID 字符串
   client_id: string
-  keyword_id?: number
-  keyword?: string
-  title: string
-  content: string
-  status: 'draft' | 'generating' | 'ready' | 'published'
-  word_count?: number
+  platform: string
+  content_type: string
+  target_engine: string
+  content_text: string
+  variant_index: number
+  quality_check: Record<string, unknown>
+  ai_trace_flags: Record<string, unknown>
+  sensitive_flags: Record<string, unknown>
+  status: ContentStatus
   created_at: string
   updated_at: string
 }
 
 export interface ContentGenerateRequest {
-  keyword_id: number
-  title?: string
-  tone?: string
-  length?: number
+  platform: string
+  content_type: string
+  target_engine?: string
+  variant_count?: number
+}
+
+export interface ContentUpdateStatusRequest {
+  status: ContentStatus
 }
 
 // ==================== 报告 ====================
 
-export interface Report {
-  id: number
-  client_id: string
-  title: string
-  type: 'weekly' | 'monthly' | 'custom'
-  status: 'generating' | 'ready' | 'failed'
-  file_url?: string
+export interface ReportSnapshot {
+  id: string          // UUID 字符串
+  label: string
   period_start: string
   period_end: string
   created_at: string
 }
 
-export interface ReportGenerateRequest {
-  type: 'weekly' | 'monthly' | 'custom'
-  period_start?: string
-  period_end?: string
-  title?: string
+export interface ReportSnapshotDetail extends ReportSnapshot {
+  snapshot_data: Record<string, unknown>
+}
+
+export interface GenerateReportRequest {
+  label: string
 }
 
 // ==================== 系统配置 ====================

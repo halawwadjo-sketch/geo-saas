@@ -1,0 +1,63 @@
+name: 功能需求
+description: 提议一个新功能或改进现有功能
+title: "feat: <简短描述>"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提出功能建议！请描述清楚使用场景，帮助我们理解需求。
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 谁在什么情况下需要这个功能？
+      placeholder: |
+        例：作为门店运营，我需要批量导入多个关键词，
+        目前每次只能手动逐个添加，非常耗时。
+    validations:
+      required: true
+
+  - type: textarea
+    id: pain_point
+    attributes:
+      label: 当前痛点
+      description: 现在是怎么解决这个问题的？有什么不够好的地方？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_solution
+    attributes:
+      label: 期望方案
+      description: 你希望如何实现这个功能？可以描述 UI 交互、API 行为或任何具体想法。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案
+      description: 你有没有考虑过其他实现方式？为什么放弃了它们？
+    validations:
+      required: false
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 对你的重要程度
+      options:
+        - 高（严重影响日常使用）
+        - 中（有了更好，没有也能接受）
+        - 低（锦上添花）
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: 其他补充
+      description: 参考截图、竞品链接、相关 issue 等。
+    validations:
+      required: false

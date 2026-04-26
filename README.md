@@ -1,5 +1,7 @@
 # GEO SaaS — 面向中国 AI 搜索引擎的 SEO 优化工具
 
+[![CI](https://github.com/halawwadjo-sketch/geo-saas/actions/workflows/ci.yml/badge.svg)](https://github.com/halawwadjo-sketch/geo-saas/actions/workflows/ci.yml)
+
 > 针对 **豆包（Doubao）** 和 **通义（Tongyi）** 等中国主流 AI 搜索入口，
 > 为线下商家提供关键词可见度监测、品牌提及分析、内容生成与周报能力的 SaaS 平台。
 

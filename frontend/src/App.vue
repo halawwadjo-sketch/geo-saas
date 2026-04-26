@@ -6,12 +6,15 @@
   <DefaultLayout v-else>
     <RouterView />
   </DefaultLayout>
+  <!-- 全局 Toast 通知 -->
+  <ToastContainer />
 </template>
 
 <script setup lang="ts">
 import { useRoute, RouterView } from 'vue-router'
 import BlankLayout from '@/layouts/BlankLayout.vue'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import ToastContainer from '@/components/ui/Toast.vue'
 
 const route = useRoute()
 </script>

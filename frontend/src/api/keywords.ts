@@ -1,22 +1,24 @@
 import http from './http'
-import type { Keyword, KeywordCreateRequest, PaginatedResponse } from '@/types'
+import type { Keyword, KeywordCreateRequest, KeywordUpdateRequest } from '@/types'
 
 export const keywordsApi = {
-  list(clientId: number, page = 1, limit = 50) {
-    return http.get<PaginatedResponse<Keyword>>(`/api/v1/clients/${clientId}/keywords`, {
-      params: { page, limit },
-    })
+  /** 获取关键词列表，支持按 intent_tier / status 过滤 */
+  list(clientId: string, params?: { intent_tier?: string; status?: string }) {
+    return http.get<Keyword[]>(`/api/v1/clients/${clientId}/keywords/`, { params })
   },
 
-  create(clientId: number, data: KeywordCreateRequest) {
-    return http.post<Keyword>(`/api/v1/clients/${clientId}/keywords`, data)
+  /** 创建关键词 */
+  create(clientId: string, data: KeywordCreateRequest) {
+    return http.post<Keyword>(`/api/v1/clients/${clientId}/keywords/`, data)
   },
 
-  delete(clientId: number, keywordId: number) {
+  /** 更新关键词（部分更新） */
+  update(clientId: string, keywordId: string, data: KeywordUpdateRequest) {
+    return http.patch<Keyword>(`/api/v1/clients/${clientId}/keywords/${keywordId}`, data)
+  },
+
+  /** 删除关键词 */
+  delete(clientId: string, keywordId: string) {
     return http.delete(`/api/v1/clients/${clientId}/keywords/${keywordId}`)
-  },
-
-  bulkCreate(clientId: number, keywords: string[]) {
-    return http.post<Keyword[]>(`/api/v1/clients/${clientId}/keywords/bulk`, { keywords })
   },
 }

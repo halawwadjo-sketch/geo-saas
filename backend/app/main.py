@@ -160,6 +160,8 @@ from app.auth.routes import router as auth_router  # noqa: E402
 from app.modules.admin.routes import router as admin_router  # noqa: E402
 from app.modules.collector.routes import router as collector_router  # noqa: E402
 from app.modules.content.routes import router as content_router  # noqa: E402
+from app.modules.keywords.routes import router as keywords_router  # noqa: E402
+from app.modules.reports.routes import router as reports_router  # noqa: E402
 from app.modules.scoring.routes import router as scoring_router  # noqa: E402
 from app.modules.sources.routes import router as sources_router  # noqa: E402
 
@@ -167,6 +169,8 @@ app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(collector_router)
 app.include_router(content_router)
+app.include_router(keywords_router)
+app.include_router(reports_router)
 app.include_router(scoring_router)
 app.include_router(sources_router)
 
